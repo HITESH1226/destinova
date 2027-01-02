@@ -1,8 +1,15 @@
+/**
+ * Login and Register pages.
+ * Note: Strong password, 18+ DOB, and 10-digit phone checks apply on Register only,
+ * so existing demo accounts can still sign in normally.
+ */
 import { Heart } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import PasswordRules, { getPasswordError } from '../components/PasswordRules';
 import { useAuth } from '../context/AuthContext';
 
+/** Sign-in form for both Members and Admin accounts. */
 export function LoginPage() {
   const { login, notify } = useAuth();
   const navigate = useNavigate();
@@ -97,6 +104,7 @@ export function LoginPage() {
   );
 }
 
+/** Sign-up form for creating a new member account. */
 export function RegisterPage() {
   const { register, notify } = useAuth();
   const navigate = useNavigate();
@@ -116,18 +124,37 @@ export function RegisterPage() {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  const formatDateYearsAgo = (years) => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - years);
+    return d.toISOString().split('T')[0];
+  };
+  const maxDob = formatDateYearsAgo(18);
+  const minDob = formatDateYearsAgo(100);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (!form.date_of_birth || form.date_of_birth > maxDob) {
+      setError('You must be at least 18 years old to register on Destinova.');
+      return;
+    }
+    if (form.date_of_birth < minDob) {
+      setError('Please enter a valid date of birth.');
+      return;
+    }
+    const pwError = getPasswordError(form.password);
+    if (pwError) {
+      setError(pwError);
+      return;
+    }
     if (!/^\d{10}$/.test(form.phone)) {
       setError('Phone number must be exactly 10 digits.');
       return;
     }
     setSubmitting(true);
     try {
-      const payload = { ...form };
-      if (!payload.date_of_birth) delete payload.date_of_birth;
-      const res = await register(payload);
+      const res = await register(form);
       notify(res.message || 'Account created!', 'success');
       navigate('/my-profile');
     } catch (err) {
@@ -182,13 +209,23 @@ export function RegisterPage() {
                 <option value="relative">Relative</option>
               </select>
             </div>
-            <div className="field">
+            <div className="field span-2">
               <label>Email Address *</label>
               <input className="input" type="email" required value={form.email} onChange={set('email')} placeholder="you@example.com" />
             </div>
-            <div className="field">
-              <label>Password (min 8 chars) *</label>
-              <input className="input" type="password" required minLength={8} value={form.password} onChange={set('password')} placeholder="Create a strong password" />
+            <div className="field span-2">
+              <label>Password (8–64 chars, strong) *</label>
+              <input
+                className="input"
+                type="password"
+                required
+                minLength={8}
+                maxLength={64}
+                value={form.password}
+                onChange={set('password')}
+                placeholder="e.g. Destinova@2027"
+              />
+              <PasswordRules password={form.password} />
             </div>
             <div className="field">
               <label>Gender *</label>
@@ -199,8 +236,16 @@ export function RegisterPage() {
               </select>
             </div>
             <div className="field">
-              <label>Date of Birth</label>
-              <input className="input" type="date" value={form.date_of_birth} onChange={set('date_of_birth')} />
+              <label>Date of Birth (18+ only) *</label>
+              <input
+                className="input"
+                type="date"
+                required
+                min={minDob}
+                max={maxDob}
+                value={form.date_of_birth}
+                onChange={set('date_of_birth')}
+              />
             </div>
             <div className="field">
               <label>City</label>

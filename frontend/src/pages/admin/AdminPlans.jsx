@@ -1,3 +1,6 @@
+/**
+ * Admin panel for Payments Ledger (Verify & Activate / Refund), Membership Plans, and Promo Coupons.
+ */
 import { CreditCard, Plus, RotateCcw, Tag, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
@@ -149,7 +152,7 @@ export default function AdminPlans() {
       <div className="page-header">
         <div>
           <h1>Plans, Payments & Coupons</h1>
-          <p>Manage SQLite payment ledger, refunds, GST invoices, membership tiers, and promo codes.</p>
+          <p>Manage payment ledger, refunds, GST invoices, membership tiers, and promo codes.</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {tab === 'plans' && (
@@ -212,7 +215,7 @@ export default function AdminPlans() {
 
           <div className="card">
             <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <h2 style={{ fontSize: '1.45rem' }}>SQLite Transactions</h2>
+              <h2 style={{ fontSize: '1.45rem' }}>Transactions</h2>
               <select className="select" style={{ width: 170 }} value={payFilter} onChange={(e) => setPayFilter(e.target.value)}>
                 <option value="">All Statuses</option>
                 <option value="awaiting_verification">Awaiting Verification</option>
@@ -228,43 +231,54 @@ export default function AdminPlans() {
                   <tr><th>Order / Invoice</th><th>Member</th><th>Plan</th><th>Method</th><th>Total</th><th>Status</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
-                  {payData.results.map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <strong>{p.invoice_number || p.order_id}</strong>
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.transaction_id || p.order_id}</div>
-                      </td>
-                      <td>
-                        {p.user_name}
-                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.user_email}</div>
-                      </td>
-                      <td>
-                        {p.plan_name}
-                        {p.coupon_code && <div style={{ fontSize: 11.5, color: 'var(--success)' }}>Coupon: {p.coupon_code}</div>}
-                      </td>
-                      <td>{p.payment_account_masked || '—'}</td>
-                      <td><strong>₹{Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
-                      <td>
-                        <span className={`badge badge-${p.status === 'success' ? 'success' : p.status === 'refunded' || p.status === 'awaiting_verification' ? 'warning' : p.status === 'failed' ? 'danger' : 'neutral'}`}>
-                          {p.status === 'success' ? 'Paid' : p.status === 'awaiting_verification' ? 'Awaiting Verify' : p.status}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button className="btn btn-secondary btn-sm" onClick={() => setReceipt(p)}>Receipt</button>
-                          {p.status === 'awaiting_verification' && (
-                            <>
-                              <button className="btn btn-success btn-sm" onClick={() => verifyPayment(p, 'approve')}>Verify & Activate</button>
-                              <button className="btn btn-danger btn-sm" onClick={() => verifyPayment(p, 'reject')}>Reject</button>
-                            </>
-                          )}
-                          {p.status === 'success' && (
-                            <button className="btn btn-danger btn-sm" onClick={() => refundPayment(p)}>Refund</button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {payData.results.map((p) => {
+                    let badgeType = 'neutral';
+                    if (p.status === 'success') badgeType = 'success';
+                    else if (p.status === 'refunded' || p.status === 'awaiting_verification') badgeType = 'warning';
+                    else if (p.status === 'failed') badgeType = 'danger';
+
+                    let statusLabel = p.status;
+                    if (p.status === 'success') statusLabel = 'Paid';
+                    else if (p.status === 'awaiting_verification') statusLabel = 'Awaiting Verify';
+
+                    return (
+                      <tr key={p.id}>
+                        <td>
+                          <strong>{p.invoice_number || p.order_id}</strong>
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.transaction_id || p.order_id}</div>
+                        </td>
+                        <td>
+                          {p.user_name}
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{p.user_email}</div>
+                        </td>
+                        <td>
+                          {p.plan_name}
+                          {p.coupon_code && <div style={{ fontSize: 11.5, color: 'var(--success)' }}>Coupon: {p.coupon_code}</div>}
+                        </td>
+                        <td>{p.payment_account_masked || '—'}</td>
+                        <td><strong>₹{Number(p.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
+                        <td>
+                          <span className={`badge badge-${badgeType}`}>
+                            {statusLabel}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button className="btn btn-secondary btn-sm" onClick={() => setReceipt(p)}>Receipt</button>
+                            {p.status === 'awaiting_verification' && (
+                              <>
+                                <button className="btn btn-success btn-sm" onClick={() => verifyPayment(p, 'approve')}>Verify & Activate</button>
+                                <button className="btn btn-danger btn-sm" onClick={() => verifyPayment(p, 'reject')}>Reject</button>
+                              </>
+                            )}
+                            {p.status === 'success' && (
+                              <button className="btn btn-danger btn-sm" onClick={() => refundPayment(p)}>Refund</button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
               {payData.results.length === 0 && <div className="empty-state">No payments recorded for this filter.</div>}

@@ -1,3 +1,6 @@
+/**
+ * Displays a member's profile photo, a lock icon (if private), or colored initials fallback.
+ */
 import { Lock } from 'lucide-react';
 
 const PALETTES = [

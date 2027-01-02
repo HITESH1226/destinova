@@ -1,7 +1,9 @@
+"""API views for public landing data, membership plans, coupons, and UPI payments."""
 import re
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
+from urllib.parse import quote
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -22,12 +24,16 @@ from .serializers import (
 )
 
 GST_RATE = Decimal('0.18')
-PAYEE_UPI = '8766668704@fam'
+PAYEE_UPI = '8766668704@fam'          # Account that receives all UPI payments
 PAYEE_NAME = 'Suyash Sanjay Supekar'
 
 
+# ---------------------------------------------------------------------------
+# Payment & coupon helper functions
+# ---------------------------------------------------------------------------
+
 def _build_upi_link(amount, note):
-    from urllib.parse import quote
+    """Build a free standard NPCI upi://pay deep link that opens GPay/PhonePe/Paytm."""
     params = (
         f"pa={quote(PAYEE_UPI, safe='@')}"
         f"&pn={quote(PAYEE_NAME)}"
@@ -51,6 +57,7 @@ def _calculate_pricing(plan, coupon=None):
 
 
 def _resolve_valid_coupon(code):
+    """Look up a promo code and check if it is active, not expired, and under its usage limit."""
     if not code:
         return None, None
     normalized = str(code).strip().upper()
@@ -67,6 +74,7 @@ def _resolve_valid_coupon(code):
 
 
 class LandingView(APIView):
+    """GET /api/public/landing/ - Public homepage stats, top 3 stories, and active plans."""
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -107,6 +115,7 @@ class StoryListView(APIView):
 
 
 class ValidateCouponView(APIView):
+    """POST /api/public/coupons/validate/ - Preview final price after applying a promo code."""
     permission_classes = [IsActiveMember]
 
     def post(self, request):
@@ -132,6 +141,7 @@ class ValidateCouponView(APIView):
 
 
 class InitiatePaymentView(APIView):
+    """POST /api/public/payments/initiate/ - Step 1: create a pending order and UPI link."""
     permission_classes = [IsActiveMember]
 
     def post(self, request):
@@ -161,6 +171,7 @@ class InitiatePaymentView(APIView):
 
 
 class ConfirmPaymentView(APIView):
+    """POST /api/public/payments/confirm/ - Step 2: submit UTR (waits for Admin) or test payment."""
     permission_classes = [IsActiveMember]
 
     def post(self, request):
@@ -300,7 +311,7 @@ class PaymentReceiptView(APIView):
 
 
 class SubscribePlanView(APIView):
-    """Backward-compatible direct sandbox subscribe endpoint (also creates a Payment row in SQLite)."""
+    """Direct one-step subscribe endpoint (creates Subscription + Payment records)."""
     permission_classes = [IsActiveMember]
 
     def post(self, request):

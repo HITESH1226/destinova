@@ -1,3 +1,7 @@
+/**
+ * Logged-in member's home dashboard — shows KPI counts, completeness bar,
+ * current membership plan, recent alerts, and top recommended matches.
+ */
 import { AlertTriangle, Bell, Bookmark, Crown, Eye, Heart, Mail, Sparkles, UserCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

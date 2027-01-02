@@ -1,9 +1,12 @@
+"""JSON formatters (serializers) for interests, chat messages, notifications, and reports."""
 from rest_framework import serializers
 from profiles.serializers import PublicProfileCardSerializer
 from .models import Interest, Message, Notification, Report
 
 
 class InterestSerializer(serializers.ModelSerializer):
+    """Formats an interest along with compact profile cards for sender and receiver."""
+
     sender_profile = serializers.SerializerMethodField()
     receiver_profile = serializers.SerializerMethodField()
 
@@ -28,6 +31,8 @@ class InterestSerializer(serializers.ModelSerializer):
 
 
 class MessageSerializer(serializers.ModelSerializer):
+    """Formats a single chat message with the sender's display name."""
+
     sender_name = serializers.SerializerMethodField()
 
     class Meta:
@@ -41,12 +46,16 @@ class MessageSerializer(serializers.ModelSerializer):
 
 
 class NotificationSerializer(serializers.ModelSerializer):
+    """Formats an in-app notification row."""
+
     class Meta:
         model = Notification
         fields = ['id', 'category', 'title', 'body', 'link', 'is_read', 'created_at']
 
 
 class ReportCreateSerializer(serializers.ModelSerializer):
+    """Validates a new safety report filed by a member."""
+
     class Meta:
         model = Report
         fields = ['reported_user', 'reason', 'description']

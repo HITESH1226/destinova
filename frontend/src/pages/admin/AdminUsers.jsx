@@ -1,3 +1,6 @@
+/**
+ * Admin member management — search users, approve profiles, verify badges, suspend, or delete accounts.
+ */
 import { Ban, CheckCircle, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';

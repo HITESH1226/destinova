@@ -1,3 +1,7 @@
+/**
+ * Full profile view for one member — displays biodata, match breakdown,
+ * contact privacy unlock, shortlist/ignore/block, and safety report modal.
+ */
 import { ArrowLeft, Ban, Bookmark, CheckCircle2, EyeOff, Flag, Heart, Lock, Mail, MessageCircle, Phone, ShieldCheck, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';

@@ -1,3 +1,6 @@
+/**
+ * Search & filter page where members browse matches by tab, religion, city, age, diet, and sort order.
+ */
 import { Search, SlidersHorizontal, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

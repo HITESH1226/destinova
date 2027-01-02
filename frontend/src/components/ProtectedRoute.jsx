@@ -1,3 +1,6 @@
+/**
+ * Route guard — redirects guests to /login and blocks regular users from /admin pages.
+ */
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 

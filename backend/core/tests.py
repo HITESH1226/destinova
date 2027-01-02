@@ -54,7 +54,7 @@ class DestinovaAPITestSuite(TestCase):
 
         reg = client.post('/api/auth/register/', {
             'email': 'newmember@destinova.demo',
-            'password': 'StrongPassword123',
+            'password': 'StrongPassword@123',
             'full_name': 'Kavya Iyer',
             'gender': 'female',
             'date_of_birth': '1997-08-12',
@@ -320,5 +320,80 @@ class DestinovaAPITestSuite(TestCase):
         )
         self.assertEqual(unlocked.status_code, 201)
         self.assertTrue(unlocked.data['quota']['is_premium'])
+
+    def test_adult_18_plus_dob_required_for_register_edit_and_login(self):
+        from datetime import date
+        client = APIClient()
+
+        # Future DOB (like 2031-10-15) and underage DOB must be rejected
+        for bad_dob in ('2031-10-15', '2015-05-01', None):
+            payload = {
+                'email': 'young@destinova.demo',
+                'password': 'StrongPassword123',
+                'full_name': 'Young User',
+                'gender': 'male',
+                'phone': '9123456780',
+            }
+            if bad_dob is not None:
+                payload['date_of_birth'] = bad_dob
+            res = client.post('/api/auth/register/', payload, format='json')
+            self.assertEqual(res.status_code, 400, f'Expected 400 for dob={bad_dob!r}')
+
+        # Existing member cannot change DOB to under 18 / future
+        rohan_client, rohan_user = self._login('rohan@destinova.demo', 'Demo@1234')
+        bad_patch = rohan_client.patch('/api/profiles/me/', {'date_of_birth': '2031-10-15'}, format='json')
+        self.assertEqual(bad_patch.status_code, 400)
+
+        # Underage existing profile must be blocked at login
+        rohan_prof = Profile.objects.get(user_id=rohan_user['id'])
+        orig_dob = rohan_prof.date_of_birth
+        rohan_prof.date_of_birth = date(date.today().year - 16, 1, 1)
+        rohan_prof.save(update_fields=['date_of_birth'])
+        denied_login = APIClient().post(
+            '/api/auth/login/',
+            {'identifier': 'rohan@destinova.demo', 'password': 'Demo@1234'},
+            format='json',
+        )
+        self.assertEqual(denied_login.status_code, 400)
+        rohan_prof.date_of_birth = orig_dob
+        rohan_prof.save(update_fields=['date_of_birth'])
+
+    def test_strong_password_rules_on_register_and_change_password(self):
+        client = APIClient()
+        weak_passwords = ['12345', 'abcdefgh', 'Abcdefgh', 'Abcdef12', 'abcdef12!', 'ABCDEF12!', 'Abcd 123!']
+        for weak in weak_passwords:
+            res = client.post('/api/auth/register/', {
+                'email': 'pwtest@destinova.demo',
+                'password': weak,
+                'full_name': 'PW Tester',
+                'gender': 'male',
+                'date_of_birth': '1997-04-10',
+                'phone': '9123456789',
+            }, format='json')
+            self.assertEqual(res.status_code, 400, f'Expected 400 for weak password={weak!r}')
+
+        ok_reg = client.post('/api/auth/register/', {
+            'email': 'pwtest@destinova.demo',
+            'password': 'ValidPass@123',
+            'full_name': 'PW Tester',
+            'gender': 'male',
+            'date_of_birth': '1997-04-10',
+            'phone': '9123456789',
+        }, format='json')
+        self.assertEqual(ok_reg.status_code, 201)
+        client.credentials(HTTP_AUTHORIZATION=f"Token {ok_reg.data['token']}")
+
+        # Change password rejects weak and accepts strong
+        bad_chg = client.post('/api/auth/change-password/', {
+            'current_password': 'ValidPass@123',
+            'new_password': 'weakpassword',
+        }, format='json')
+        self.assertEqual(bad_chg.status_code, 400)
+
+        good_chg = client.post('/api/auth/change-password/', {
+            'current_password': 'ValidPass@123',
+            'new_password': 'NewStrong@456',
+        }, format='json')
+        self.assertEqual(good_chg.status_code, 200)
 
 

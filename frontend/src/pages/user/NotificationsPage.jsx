@@ -1,3 +1,6 @@
+/**
+ * Displays in-app notifications and the list of members who viewed your profile.
+ */
 import { Bell, CheckCheck, Eye } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

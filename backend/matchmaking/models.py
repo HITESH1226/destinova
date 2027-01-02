@@ -1,8 +1,10 @@
+"""Database tables for Interests, Shortlists, Blocks, Views, Chat, Notifications, Reports, and Contact Unlocks."""
 from django.conf import settings
 from django.db import models
 
 
 class Interest(models.Model):
+    """Stores an interest/request sent from one member to another."""
     STATUS_CHOICES = [
         ('pending', 'Pending'),
         ('accepted', 'Accepted'),
@@ -26,6 +28,7 @@ class Interest(models.Model):
 
 
 class Shortlist(models.Model):
+    """Saved/bookmarked profiles a member wants to check again later."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='shortlists')
     target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='shortlisted_by')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -36,6 +39,7 @@ class Shortlist(models.Model):
 
 
 class IgnoredProfile(models.Model):
+    """Profiles a member chose to hide from their own Discover feed."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ignored_profiles')
     target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='ignored_by')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -45,6 +49,7 @@ class IgnoredProfile(models.Model):
 
 
 class Block(models.Model):
+    """Prevents two members from viewing, matching, or messaging each other."""
     blocker = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='blocks_made')
     blocked = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='blocks_received')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -55,6 +60,7 @@ class Block(models.Model):
 
 
 class ProfileView(models.Model):
+    """Tracks every time one member opens another member's profile page."""
     viewer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profiles_viewed')
     viewed = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile_views_received')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -64,6 +70,7 @@ class ProfileView(models.Model):
 
 
 class Conversation(models.Model):
+    """A private 1-to-1 chat room between two mutually accepted members."""
     user1 = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='conversations_as_user1')
     user2 = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='conversations_as_user2')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -75,11 +82,13 @@ class Conversation(models.Model):
 
     @classmethod
     def get_or_create_pair(cls, u_a, u_b):
+        """Always store the smaller user ID first so A+B and B+A share one chat room."""
         first, second = (u_a, u_b) if u_a.id < u_b.id else (u_b, u_a)
         return cls.objects.get_or_create(user1=first, user2=second)
 
 
 class Message(models.Model):
+    """A single text message inside a Conversation."""
     conversation = models.ForeignKey(Conversation, on_delete=models.CASCADE, related_name='messages')
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_messages')
     body = models.TextField()
@@ -91,6 +100,7 @@ class Message(models.Model):
 
 
 class Notification(models.Model):
+    """In-app bell notification for interests, matches, messages, and admin updates."""
     CATEGORY_CHOICES = [
         ('interest', 'Interest'),
         ('match', 'Match'),
@@ -112,6 +122,7 @@ class Notification(models.Model):
 
 
 class Report(models.Model):
+    """Safety report submitted by a member against another user for Admin review."""
     REASON_CHOICES = [
         ('fake_profile', 'Fake Profile'),
         ('harassment', 'Harassment'),
@@ -143,6 +154,7 @@ class Report(models.Model):
 
 
 class ContactUnlock(models.Model):
+    """Records that a member unlocked another member's phone/email."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='contacts_unlocked')
     target = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='unlocked_by')
     unlocked_at = models.DateTimeField(auto_now_add=True)

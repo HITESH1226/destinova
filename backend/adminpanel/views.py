@@ -1,4 +1,7 @@
+"""Admin-only API views (protected by IsAdminRole) for managing users, approvals, reports, payments, and content."""
+from datetime import timedelta
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -22,7 +25,12 @@ from profiles.models import Profile, ProfilePhoto
 User = get_user_model()
 
 
+# ---------------------------------------------------------------------------
+# Dashboard KPIs & User Management
+# ---------------------------------------------------------------------------
+
 class AdminOverviewView(APIView):
+    """GET /api/admin/overview/ - Summary counts, revenue, charts, and newest members."""
     permission_classes = [IsAdminRole]
 
     def get(self, request):
@@ -96,6 +104,7 @@ class AdminOverviewView(APIView):
 
 
 class AdminUsersListView(APIView):
+    """GET /api/admin/users/ - Search and filter all regular member accounts."""
     permission_classes = [IsAdminRole]
 
     def get(self, request):
@@ -159,6 +168,7 @@ class AdminUsersListView(APIView):
 
 
 class AdminUserActionView(APIView):
+    """POST/DELETE /api/admin/users/<id>/action/ - Verify, suspend, approve/reject, or delete a user."""
     permission_classes = [IsAdminRole]
 
     def post(self, request, user_id):
@@ -224,7 +234,12 @@ class AdminUserActionView(APIView):
         return Response({'message': 'User account deleted permanently.'})
 
 
+# ---------------------------------------------------------------------------
+# Profile & Photo Approval Queue
+# ---------------------------------------------------------------------------
+
 class AdminApprovalsQueueView(APIView):
+    """GET /api/admin/approvals/ - List pending profiles and pending photos awaiting review."""
     permission_classes = [IsAdminRole]
 
     def get(self, request):
@@ -274,6 +289,7 @@ class AdminApprovalsQueueView(APIView):
 
 
 class AdminPhotoModerateView(APIView):
+    """POST /api/admin/photos/<id>/moderate/ - Approve or reject an uploaded profile photo."""
     permission_classes = [IsAdminRole]
 
     def post(self, request, photo_id):
@@ -307,7 +323,12 @@ class AdminPhotoModerateView(APIView):
         return Response({'id': photo.id, 'moderation_status': photo.moderation_status})
 
 
+# ---------------------------------------------------------------------------
+# Safety Reports
+# ---------------------------------------------------------------------------
+
 class AdminReportsListView(APIView):
+    """GET /api/admin/reports/ - View filed safety reports filtered by status."""
     permission_classes = [IsAdminRole]
 
     def get(self, request):
@@ -342,6 +363,7 @@ class AdminReportsListView(APIView):
 
 
 class AdminReportResolveView(APIView):
+    """POST /api/admin/reports/<id>/resolve/ - Resolve or dismiss a report (optionally suspend user)."""
     permission_classes = [IsAdminRole]
 
     def post(self, request, report_id):
@@ -368,7 +390,12 @@ class AdminReportResolveView(APIView):
         return Response({'id': report.id, 'status': report.status})
 
 
+# ---------------------------------------------------------------------------
+# Plans, Payments, Coupons & Refunds
+# ---------------------------------------------------------------------------
+
 class AdminPlansView(APIView):
+    """GET/POST /api/admin/plans/ - List or create membership plans."""
     permission_classes = [IsAdminRole]
 
     def get(self, request):
@@ -407,6 +434,7 @@ class AdminPlanDetailView(APIView):
 
 
 class AdminPaymentsListView(APIView):
+    """GET /api/admin/payments/ - Searchable payment ledger with revenue summary totals."""
     permission_classes = [IsAdminRole]
 
     def get(self, request):
@@ -438,12 +466,11 @@ class AdminPaymentsListView(APIView):
 
 
 class AdminPaymentVerifyView(APIView):
+    """POST /api/admin/payments/<id>/verify/ - Approve or reject a submitted UPI payment."""
+
     permission_classes = [IsAdminRole]
 
     def post(self, request, payment_id):
-        from datetime import timedelta
-        from django.db import transaction
-
         payment = get_object_or_404(Payment.objects.select_related('plan', 'coupon', 'user'), id=payment_id)
         if payment.status != 'awaiting_verification':
             return Response(
@@ -501,6 +528,7 @@ class AdminPaymentVerifyView(APIView):
 
 
 class AdminPaymentRefundView(APIView):
+    """POST /api/admin/payments/<id>/refund/ - Refund a paid order and cancel its active plan."""
     permission_classes = [IsAdminRole]
 
     def post(self, request, payment_id):
@@ -523,7 +551,12 @@ class AdminPaymentRefundView(APIView):
         return Response(PaymentSerializer(payment).data)
 
 
+# ---------------------------------------------------------------------------
+# Promo Coupons & Success Stories CMS
+# ---------------------------------------------------------------------------
+
 class AdminCouponsView(APIView):
+    """GET/POST /api/admin/coupons/ - List or create discount coupons."""
     permission_classes = [IsAdminRole]
 
     def get(self, request):
@@ -553,6 +586,7 @@ class AdminCouponDetailView(APIView):
 
 
 class AdminStoriesView(APIView):
+    """GET/POST /api/admin/stories/ - List or publish wedding success stories (supports photo upload)."""
     permission_classes = [IsAdminRole]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 

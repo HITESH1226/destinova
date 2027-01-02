@@ -1,13 +1,17 @@
+/**
+ * Global login state shared by the whole React app (current user, login, logout, toast alerts).
+ */
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, getToken, setToken } from '../api';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [toasts, setToasts] = useState([]);
+  const [user, setUser] = useState(null);       // Logged-in user summary (or null)
+  const [loading, setLoading] = useState(true); // True while checking saved token on startup
+  const [toasts, setToasts] = useState([]);     // Temporary popup messages at corner of screen
 
+  // Show a short toast notification that auto-hides after 3.6 seconds
   const notify = useCallback((message, type = 'info') => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, message, type }]);
@@ -16,6 +20,7 @@ export function AuthProvider({ children }) {
     }, 3600);
   }, []);
 
+  // Re-fetch the current user's profile/badges from Django using the saved token
   const refreshUser = useCallback(async () => {
     if (!getToken()) {
       setUser(null);
@@ -27,6 +32,7 @@ export function AuthProvider({ children }) {
       setUser(me);
       return me;
     } catch {
+      // Token expired or invalid — clear it and log out locally
       setToken(null);
       setUser(null);
       return null;
@@ -70,6 +76,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+/** Hook used by any page/component to read `user`, `login`, `logout`, `notify`, etc. */
 export function useAuth() {
   return useContext(AuthContext);
 }

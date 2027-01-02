@@ -1,3 +1,6 @@
+/**
+ * Public homepage — shows hero banner, live stats, features, success stories, and plans.
+ */
 import { ArrowRight, CheckCircle2, Heart, HeartHandshake, Lock, MessageSquareHeart, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

@@ -1,3 +1,4 @@
+"""URL routes for matching, interests, chat, safety actions, and notifications (/api/match/...)."""
 from django.urls import path
 from .views import (
     BlockedListView,
@@ -18,9 +19,9 @@ from .views import (
 )
 
 urlpatterns = [
-    path('dashboard/', UserDashboardView.as_view(), name='user-dashboard'),
-    path('discover/', DiscoverProfilesView.as_view(), name='discover-profiles'),
-    path('interests/', InterestListCreateView.as_view(), name='interests-list-create'),
+    path('dashboard/', UserDashboardView.as_view(), name='user-dashboard'),              # Home dashboard stats
+    path('discover/', DiscoverProfilesView.as_view(), name='discover-profiles'),         # Search & filter matches
+    path('interests/', InterestListCreateView.as_view(), name='interests-list-create'),  # List / send interests
     path('interests/<int:interest_id>/respond/', InterestRespondView.as_view(), name='interests-respond'),
     path('shortlist/<int:user_id>/', ToggleShortlistView.as_view(), name='toggle-shortlist'),
     path('ignore/<int:user_id>/', ToggleIgnoreView.as_view(), name='toggle-ignore'),
@@ -32,5 +33,5 @@ urlpatterns = [
     path('conversations/<int:user_id>/messages/', ConversationMessagesView.as_view(), name='conversation-messages'),
     path('notifications/', NotificationListView.as_view(), name='notifications-list'),
     path('notifications/mark-read/', MarkNotificationsReadView.as_view(), name='notifications-read'),
-    path('views/', ProfileViewersView.as_view(), name='profile-viewers'),
+    path('views/', ProfileViewersView.as_view(), name='profile-viewers'),                # Who viewed my profile
 ]

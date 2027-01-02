@@ -1,3 +1,4 @@
+"""API views for member profiles, photo uploads, preferences, and viewing other members."""
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -18,6 +19,7 @@ from .serializers import (
 
 
 def build_relationship_context(request, target_user_ids=None):
+    """Gather the viewer's interests, shortlists, blocks, and unlocks in one fast batch."""
     user = request.user
     sent_qs = Interest.objects.filter(sender=user)
     recv_qs = Interest.objects.filter(receiver=user)
@@ -27,9 +29,16 @@ def build_relationship_context(request, target_user_ids=None):
 
     sent_map = {item.receiver_id: item for item in sent_qs}
     recv_map = {item.sender_id: item for item in recv_qs}
-    accepted = {uid for uid, i in sent_map.items() if i.status == 'accepted'} | {
-        uid for uid, i in recv_map.items() if i.status == 'accepted'
-    }
+
+    # A match is accepted if either side sent an interest that was accepted
+    accepted = set()
+    for uid, interest in sent_map.items():
+        if interest.status == 'accepted':
+            accepted.add(uid)
+    for uid, interest in recv_map.items():
+        if interest.status == 'accepted':
+            accepted.add(uid)
+
     return {
         'request': request,
         'sent_interests': sent_map,
@@ -43,6 +52,8 @@ def build_relationship_context(request, target_user_ids=None):
 
 
 class MyProfileView(APIView):
+    """GET/PUT/PATCH /api/profiles/me/ - View or edit the logged-in user's own profile."""
+
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -70,6 +81,8 @@ class MyProfileView(APIView):
 
 
 class MyPreferencesView(APIView):
+    """GET/PUT/PATCH /api/profiles/preferences/ - View or update partner preferences."""
+
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -91,8 +104,10 @@ class MyPreferencesView(APIView):
 
 
 class PhotoUploadView(APIView):
+    """POST /api/profiles/photos/ - Upload a new profile photo (max 6 per user)."""
+
     permission_classes = [IsActiveMember]
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser]  # Required for file uploads
 
     def post(self, request):
         profile = get_object_or_404(Profile, user=request.user)
@@ -101,13 +116,15 @@ class PhotoUploadView(APIView):
         image = request.FILES.get('image')
         if not image:
             return Response({'detail': 'Please attach an image file.'}, status=status.HTTP_400_BAD_REQUEST)
+
         image = validate_image_file(image)
+        # First uploaded photo automatically becomes the primary photo
         is_first = not profile.photos.exists()
         photo = ProfilePhoto.objects.create(
             profile=profile,
             image=image,
             is_primary=is_first,
-            moderation_status='pending',
+            moderation_status='pending',  # Admin must approve before other members see it
         )
         return Response(
             ProfilePhotoSerializer(photo, context={'request': request}).data,
@@ -116,6 +133,8 @@ class PhotoUploadView(APIView):
 
 
 class PhotoDetailView(APIView):
+    """PATCH/DELETE /api/profiles/photos/<id>/ - Set a photo as primary or delete it."""
+
     permission_classes = [IsActiveMember]
 
     def patch(self, request, photo_id):
@@ -129,8 +148,9 @@ class PhotoDetailView(APIView):
         photo = get_object_or_404(ProfilePhoto, id=photo_id, profile__user=request.user)
         was_primary = photo.is_primary
         profile = photo.profile
-        photo.image.delete(save=False)
+        photo.image.delete(save=False)  # Remove file from disk too
         photo.delete()
+        # Promote another remaining photo to primary if needed
         if was_primary:
             next_photo = profile.photos.first()
             if next_photo:
@@ -140,14 +160,23 @@ class PhotoDetailView(APIView):
 
 
 class ProfileDetailView(APIView):
+    """GET /api/profiles/<id or DST-code>/ - View another member's full profile."""
+
     permission_classes = [IsActiveMember]
 
     def get(self, request, profile_id):
-        lookup = Q(id=int(profile_id)) if str(profile_id).isdigit() else Q(profile_code__iexact=str(profile_id))
+        # Accept either numeric database ID (e.g. 5) or profile code (e.g. DST-1005)
+        if str(profile_id).isdigit():
+            lookup = Q(id=int(profile_id))
+        else:
+            lookup = Q(profile_code__iexact=str(profile_id))
+
         profile = get_object_or_404(
             Profile.objects.select_related('user').prefetch_related('photos'),
             lookup,
         )
+
+        # Apply visibility, block, and approval checks when viewing someone else
         if profile.user_id != request.user.id and not request.user.is_admin_role:
             if profile.user.is_suspended or not profile.user.is_active or profile.is_hidden:
                 return Response({'detail': 'Profile is unavailable.'}, status=status.HTTP_404_NOT_FOUND)

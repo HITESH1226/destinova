@@ -1,3 +1,6 @@
+/**
+ * Admin Success Stories CMS — add, publish/unpublish, or delete married couple stories with photos.
+ */
 import { ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';

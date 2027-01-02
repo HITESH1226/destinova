@@ -1,3 +1,6 @@
+/**
+ * Admin safety queue for reviewing member reports (resolve, resolve + suspend, or dismiss).
+ */
 import { AlertTriangle, Ban, Check, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';

@@ -1,3 +1,6 @@
+/**
+ * Sidebar shell shared by all Admin Panel pages (/admin/...).
+ */
 import { AlertTriangle, BookHeart, CreditCard, LayoutDashboard, ShieldCheck, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 

@@ -1,8 +1,10 @@
+"""Database tables for Membership Plans, Promo Coupons, Subscriptions, Payments, and Success Stories."""
 from django.conf import settings
 from django.db import models
 
 
 class MembershipPlan(models.Model):
+    """A paid tier (Silver, Gold, Platinum) shown on the Membership page."""
     name = models.CharField(max_length=80)
     slug = models.SlugField(unique=True)
     price_inr = models.DecimalField(max_digits=9, decimal_places=2)
@@ -22,6 +24,7 @@ class MembershipPlan(models.Model):
 
 
 class Coupon(models.Model):
+    """Optional promo code giving a percentage discount (e.g. WELCOME10 = 10% off)."""
     code = models.CharField(max_length=32, unique=True)
     description = models.CharField(max_length=160, blank=True)
     discount_percent = models.PositiveSmallIntegerField(default=10)
@@ -43,6 +46,7 @@ class Coupon(models.Model):
 
 
 class Subscription(models.Model):
+    """Active or past membership assigned to a user after payment is verified."""
     STATUS_CHOICES = [
         ('active', 'Active'),
         ('expired', 'Expired'),
@@ -67,6 +71,7 @@ class Subscription(models.Model):
 
 
 class Payment(models.Model):
+    """Every checkout order, UTR reference, invoice number, and payment status."""
     METHOD_CHOICES = [
         ('qr', 'Scan & Pay (UPI QR)'),
         ('upi', 'UPI'),
@@ -115,6 +120,7 @@ class Payment(models.Model):
 
 
 class SuccessStory(models.Model):
+    """Married couple story displayed on the public landing page."""
     couple_name = models.CharField(max_length=120)
     city = models.CharField(max_length=80)
     marriage_date = models.DateField(null=True, blank=True)

@@ -1,8 +1,11 @@
+"""Serializers for membership plans, coupons, subscriptions, payments, and success stories."""
 from rest_framework import serializers
 from .models import Coupon, MembershipPlan, Payment, Subscription, SuccessStory
 
 
 class MembershipPlanSerializer(serializers.ModelSerializer):
+    """Formats a membership plan for API responses and Admin editing."""
+
     class Meta:
         model = MembershipPlan
         fields = [
@@ -13,6 +16,8 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
 
 
 class CouponSerializer(serializers.ModelSerializer):
+    """Validates and formats promo codes (discount allowed: 1% to 90%)."""
+
     class Meta:
         model = Coupon
         fields = [
@@ -28,6 +33,8 @@ class CouponSerializer(serializers.ModelSerializer):
 
 
 class SubscriptionSerializer(serializers.ModelSerializer):
+    """Formats a user's active or past membership subscription."""
+
     plan_name = serializers.CharField(source='plan.name', read_only=True)
     user_email = serializers.CharField(source='user.email', read_only=True)
 
@@ -41,6 +48,8 @@ class SubscriptionSerializer(serializers.ModelSerializer):
 
 
 class PaymentSerializer(serializers.ModelSerializer):
+    """Formats a payment order and tax invoice / receipt."""
+
     plan_name = serializers.CharField(source='plan.name', read_only=True)
     plan_duration_days = serializers.IntegerField(source='plan.duration_days', read_only=True)
     user_email = serializers.CharField(source='user.email', read_only=True)
@@ -64,6 +73,8 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 
 class SuccessStorySerializer(serializers.ModelSerializer):
+    """Formats a couple success story with an optional uploaded photo."""
+
     photo_url = serializers.SerializerMethodField()
 
     class Meta:

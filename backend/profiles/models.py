@@ -1,9 +1,13 @@
+"""Database tables for Member Profiles, Uploaded Photos, and Partner Preferences."""
 from datetime import date
 from django.conf import settings
 from django.db import models
 
 
 class Profile(models.Model):
+    """Full matrimony biodata for one user (1-to-1 link with accounts.User)."""
+
+    # Dropdown choices shown in profile forms
     GENDER_CHOICES = [('male', 'Male'), ('female', 'Female'), ('other', 'Other')]
     MARITAL_CHOICES = [
         ('never_married', 'Never Married'),
@@ -43,7 +47,9 @@ class Profile(models.Model):
         ('rejected', 'Rejected'),
     ]
 
+    # Link to the login account (one user has one profile)
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='profile')
+    # Friendly ID like DST-1001, auto-created on first save
     profile_code = models.CharField(max_length=16, unique=True, blank=True)
 
     # Basic details
@@ -106,25 +112,27 @@ class Profile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
-        is_new = self.pk is None
+        """Save the profile and auto-generate a code like DST-1001 on first save."""
         super().save(*args, **kwargs)
         if not self.profile_code:
             self.profile_code = f'DST-{1000 + self.pk}'
             super().save(update_fields=['profile_code'])
-        elif is_new:
-            return
 
     @property
     def age(self):
+        """Calculate age in full years from date_of_birth."""
         if not self.date_of_birth:
             return None
         today = date.today()
-        return today.year - self.date_of_birth.year - (
-            (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day)
-        )
+        years = today.year - self.date_of_birth.year
+        # Subtract 1 if this year's birthday hasn't happened yet
+        if (today.month, today.day) < (self.date_of_birth.month, self.date_of_birth.day):
+            years -= 1
+        return years
 
     @property
     def completeness_score(self):
+        """Return 0-100% score showing how much of the profile is filled out."""
         checks = [
             bool(self.full_name),
             bool(self.date_of_birth),
@@ -149,6 +157,7 @@ class Profile(models.Model):
 
 
 class ProfilePhoto(models.Model):
+    """Photo uploaded by a member; Admin approves it before others can see it."""
     MODERATION_CHOICES = [
         ('pending', 'Pending'),
         ('approved', 'Approved'),
@@ -170,6 +179,7 @@ class ProfilePhoto(models.Model):
 
 
 class PartnerPreference(models.Model):
+    """Stores what kind of partner a member is looking for (used for match score)."""
     GENDER_CHOICES = [('female', 'Female'), ('male', 'Male'), ('any', 'Any')]
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='partner_preference')

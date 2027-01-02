@@ -1,10 +1,13 @@
+"""Serializers for profiles, uploaded photos, privacy checks, and partner preferences."""
 from PIL import Image
 from rest_framework import serializers
+from accounts.serializers import validate_adult_dob
 from .matching import compute_match_score
 from .models import PartnerPreference, Profile, ProfilePhoto
 
 
 def validate_image_file(file_obj):
+    """Ensure uploaded photo is <= 5 MB, JPG/PNG/WEBP, and a real image file."""
     if file_obj.size > 5 * 1024 * 1024:
         raise serializers.ValidationError('Image file must be 5 MB or smaller.')
     allowed_exts = ('.jpg', '.jpeg', '.png', '.webp')
@@ -12,14 +15,15 @@ def validate_image_file(file_obj):
         raise serializers.ValidationError('Only JPG, JPEG, PNG, and WEBP images are allowed.')
     try:
         img = Image.open(file_obj)
-        img.verify()
-        file_obj.seek(0)
+        img.verify()      # Rejects fake/corrupted image files
+        file_obj.seek(0)  # Reset file pointer so Django can save it
     except Exception as exc:
         raise serializers.ValidationError('Uploaded file is not a valid image.') from exc
     return file_obj
 
 
 class ProfilePhotoSerializer(serializers.ModelSerializer):
+    """Formats a single uploaded photo with its full URL."""
     url = serializers.SerializerMethodField()
 
     class Meta:
@@ -35,12 +39,15 @@ class ProfilePhotoSerializer(serializers.ModelSerializer):
 
 
 class PartnerPreferenceSerializer(serializers.ModelSerializer):
+    """Read/write serializer for a member's partner preferences."""
+
     class Meta:
         model = PartnerPreference
         exclude = ['user']
 
 
 class MyProfileSerializer(serializers.ModelSerializer):
+    """Full profile serializer used when a member views or edits their own profile."""
     age = serializers.IntegerField(read_only=True)
     completeness_score = serializers.IntegerField(read_only=True)
     photos = ProfilePhotoSerializer(many=True, read_only=True)
@@ -57,8 +64,12 @@ class MyProfileSerializer(serializers.ModelSerializer):
             'created_at', 'updated_at', 'age', 'completeness_score', 'photos',
         ]
 
+    def validate_date_of_birth(self, value):
+        return validate_adult_dob(value)
+
 
 class PublicProfileCardSerializer(serializers.ModelSerializer):
+    """Card data shown on Discover, Dashboard, and search results (hides private contacts)."""
     user_id = serializers.IntegerField(source='user.id', read_only=True)
     age = serializers.IntegerField(read_only=True)
     is_verified = serializers.BooleanField(source='user.is_verified', read_only=True)
@@ -85,6 +96,7 @@ class PublicProfileCardSerializer(serializers.ModelSerializer):
         return obj.user_id in accepted_ids
 
     def _can_view_photos(self, obj):
+        """Check photo privacy: owner, admin, 'all', or accepted match can view."""
         request = self.context.get('request')
         viewer = getattr(request, 'user', None)
         if not viewer or not viewer.is_authenticated:
@@ -99,12 +111,20 @@ class PublicProfileCardSerializer(serializers.ModelSerializer):
         return not self._can_view_photos(obj)
 
     def get_avatar_url(self, obj):
+        """Return the primary approved photo (or first approved photo)."""
         if not self._can_view_photos(obj):
             return None
         request = self.context.get('request')
-        photo = next((p for p in obj.photos.all() if p.moderation_status == 'approved' and p.is_primary), None)
+        photo = None
+        for p in obj.photos.all():
+            if p.moderation_status == 'approved' and p.is_primary:
+                photo = p
+                break
         if not photo:
-            photo = next((p for p in obj.photos.all() if p.moderation_status == 'approved'), None)
+            for p in obj.photos.all():
+                if p.moderation_status == 'approved':
+                    photo = p
+                    break
         if not photo or not photo.image:
             return None
         return request.build_absolute_uri(photo.image.url) if request else photo.image.url
@@ -136,6 +156,7 @@ class PublicProfileCardSerializer(serializers.ModelSerializer):
 
 
 class PublicProfileDetailSerializer(PublicProfileCardSerializer):
+    """Extended profile data for the full profile page (adds family, horoscope, contact)."""
     photos = serializers.SerializerMethodField()
     match_details = serializers.SerializerMethodField()
     contact_info = serializers.SerializerMethodField()

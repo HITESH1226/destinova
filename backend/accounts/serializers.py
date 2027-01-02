@@ -1,10 +1,55 @@
+"""Input validation and JSON formatting (serializers) for user accounts."""
+from datetime import date
 import re
 from django.contrib.auth import authenticate
 from rest_framework import serializers
 from .models import User
 
 
+def calculate_age(dob):
+    """Return full age in years from a date of birth."""
+    today = date.today()
+    age = today.year - dob.year
+    # Subtract 1 if this year's birthday hasn't arrived yet
+    if (today.month, today.day) < (dob.month, dob.day):
+        age -= 1
+    return age
+
+
+def validate_strong_password(value):
+    """Check password rules: 8-64 chars, upper, lower, digit, symbol, no spaces."""
+    pw = value or ''
+    if len(pw) < 8 or len(pw) > 64:
+        raise serializers.ValidationError('Password must be between 8 and 64 characters long.')
+    if any(ch.isspace() for ch in pw):
+        raise serializers.ValidationError('Password cannot contain spaces.')
+    if not re.search(r'[A-Z]', pw):
+        raise serializers.ValidationError('Password must include at least one uppercase letter (A–Z).')
+    if not re.search(r'[a-z]', pw):
+        raise serializers.ValidationError('Password must include at least one lowercase letter (a–z).')
+    if not re.search(r'\d', pw):
+        raise serializers.ValidationError('Password must include at least one number (0–9).')
+    if not re.search(r'[^A-Za-z0-9\s]', pw):
+        raise serializers.ValidationError('Password must include at least one special character (e.g. !@#$%).')
+    return pw
+
+
+def validate_adult_dob(value):
+    """Allow only real dates of birth for adults aged 18 to 100."""
+    if value is None:
+        raise serializers.ValidationError('Date of birth is required.')
+    if value > date.today():
+        raise serializers.ValidationError('Date of birth cannot be in the future.')
+    age = calculate_age(value)
+    if age < 18:
+        raise serializers.ValidationError('You must be at least 18 years old to use Destinova.')
+    if age > 100:
+        raise serializers.ValidationError('Please enter a valid date of birth.')
+    return value
+
+
 class UserSummarySerializer(serializers.ModelSerializer):
+    """Compact user info sent to React (navbar, login response, profile header)."""
     profile_code = serializers.CharField(source='profile.profile_code', read_only=True, default='')
     full_name = serializers.CharField(source='profile.full_name', read_only=True, default='')
     gender = serializers.CharField(source='profile.gender', read_only=True, default='')
@@ -32,6 +77,7 @@ class UserSummarySerializer(serializers.ModelSerializer):
         ]
 
     def get_avatar_url(self, obj):
+        """Return the member's primary (or first) photo URL for the navbar thumbnail."""
         profile = getattr(obj, 'profile', None)
         if not profile:
             return None
@@ -42,16 +88,19 @@ class UserSummarySerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(photo.image.url) if request else photo.image.url
 
     def get_unread_notifications(self, obj):
+        """Count unread notifications for the bell badge."""
         from matchmaking.models import Notification
         return Notification.objects.filter(user=obj, is_read=False).count()
 
     def get_unread_messages(self, obj):
+        """Count unread chat messages sent by other members."""
         from django.db.models import Q
         from matchmaking.models import Conversation, Message
         conv_ids = Conversation.objects.filter(Q(user1=obj) | Q(user2=obj)).values_list('id', flat=True)
         return Message.objects.filter(conversation_id__in=conv_ids, is_read=False).exclude(sender=obj).count()
 
     def get_active_plan(self, obj):
+        """Return the user's current active membership plan, or None if free."""
         sub = getattr(obj, 'subscriptions', None)
         if sub is None:
             return None
@@ -70,11 +119,12 @@ class UserSummarySerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.Serializer):
+    """Validates sign-up data and creates User + Profile + default PartnerPreference."""
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, min_length=8)
+    password = serializers.CharField(write_only=True, min_length=8, max_length=64)
     full_name = serializers.CharField(max_length=120)
     gender = serializers.ChoiceField(choices=['male', 'female', 'other'])
-    date_of_birth = serializers.DateField(required=False, allow_null=True)
+    date_of_birth = serializers.DateField(required=True, allow_null=False)
     phone = serializers.CharField(max_length=20, required=True, allow_blank=False)
     city = serializers.CharField(max_length=80, required=False, allow_blank=True, default='')
     religion = serializers.CharField(max_length=60, required=False, allow_blank=True, default='')
@@ -94,6 +144,12 @@ class RegisterSerializer(serializers.Serializer):
         if not re.fullmatch(r'\d{10}', phone):
             raise serializers.ValidationError('Phone number must be exactly 10 digits (numbers only).')
         return phone
+
+    def validate_password(self, value):
+        return validate_strong_password(value)
+
+    def validate_date_of_birth(self, value):
+        return validate_adult_dob(value)
 
     def create(self, validated_data):
         from profiles.models import PartnerPreference, Profile
@@ -155,16 +211,26 @@ class LoginSerializer(serializers.Serializer):
         if not user.is_active:
             raise serializers.ValidationError({'detail': 'This account is inactive.'})
 
+        # Also check that non-admin members are at least 18 years old
+        if not user.is_admin_role:
+            profile = getattr(user, 'profile', None)
+            if profile and profile.date_of_birth and calculate_age(profile.date_of_birth) < 18:
+                raise serializers.ValidationError({'detail': 'You must be at least 18 years old to log in to Destinova.'})
+
         attrs['user'] = user
         return attrs
 
 
 class ChangePasswordSerializer(serializers.Serializer):
+    """Validates current password and enforces strong rules on the new password."""
     current_password = serializers.CharField(write_only=True)
-    new_password = serializers.CharField(write_only=True, min_length=8)
+    new_password = serializers.CharField(write_only=True, min_length=8, max_length=64)
 
     def validate_current_password(self, value):
         user = self.context['request'].user
         if not user.check_password(value):
             raise serializers.ValidationError('Current password is incorrect.')
         return value
+
+    def validate_new_password(self, value):
+        return validate_strong_password(value)

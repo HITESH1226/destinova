@@ -1,3 +1,4 @@
+/** Reusable popup dialog box (clicking the dark backdrop closes it). */
 import { X } from 'lucide-react';
 
 export default function Modal({ open, title, onClose, children }) {

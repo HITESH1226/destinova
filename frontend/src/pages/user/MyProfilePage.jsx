@@ -1,8 +1,13 @@
+/**
+ * Member's own profile editor with 6 tabs: Basic Info, Family & Lifestyle,
+ * Horoscope, Photos, Privacy, and Account & Safety (including strong password change).
+ */
 import { Ban, Camera, KeyRound, Star, Trash2, Upload } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, setToken } from '../../api';
 import Avatar from '../../components/Avatar';
+import PasswordRules, { getPasswordError } from '../../components/PasswordRules';
 import { useAuth } from '../../context/AuthContext';
 
 export default function MyProfilePage() {
@@ -37,6 +42,11 @@ export default function MyProfilePage() {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
+    const pwError = getPasswordError(pwForm.new_password);
+    if (pwError) {
+      notify(pwError, 'error');
+      return;
+    }
     try {
       const res = await api.post('/api/auth/change-password/', pwForm);
       if (res.token) setToken(res.token);
@@ -76,6 +86,14 @@ export default function MyProfilePage() {
     const val = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     setProfile((p) => ({ ...p, [key]: val }));
   };
+
+  const formatDateYearsAgo = (years) => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() - years);
+    return d.toISOString().split('T')[0];
+  };
+  const maxDob = formatDateYearsAgo(18);
+  const minDob = formatDateYearsAgo(100);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -267,17 +285,20 @@ export default function MyProfilePage() {
                 />
               </div>
               <div className="field">
-                <label>New Password (min 8 characters)</label>
+                <label>New Password (8–64 chars, strong)</label>
                 <input
                   className="input"
                   type="password"
                   required
                   minLength={8}
+                  maxLength={64}
                   value={pwForm.new_password}
                   onChange={(e) => setPwForm((f) => ({ ...f, new_password: e.target.value }))}
+                  placeholder="e.g. Destinova@2027"
                 />
               </div>
             </div>
+            <PasswordRules password={pwForm.new_password} />
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
               <button type="submit" className="btn btn-primary btn-sm">Update Password</button>
             </div>
@@ -338,7 +359,18 @@ export default function MyProfilePage() {
                   <option value="other">Other</option>
                 </select>
               </div>
-              <div className="field"><label>Date of Birth</label><input className="input" type="date" value={profile.date_of_birth || ''} onChange={set('date_of_birth')} /></div>
+              <div className="field">
+                <label>Date of Birth (18+ only) *</label>
+                <input
+                  className="input"
+                  type="date"
+                  required
+                  min={minDob}
+                  max={maxDob}
+                  value={profile.date_of_birth || ''}
+                  onChange={set('date_of_birth')}
+                />
+              </div>
               <div className="field"><label>Height (cm)</label><input className="input" type="number" min={120} max={230} value={profile.height_cm ?? ''} onChange={set('height_cm')} /></div>
               <div className="field">
                 <label>Marital Status</label>
@@ -354,11 +386,31 @@ export default function MyProfilePage() {
               <div className="field"><label>Community / Caste</label><input className="input" value={profile.community || ''} onChange={set('community')} /></div>
               <div className="field"><label>City</label><input className="input" value={profile.city || ''} onChange={set('city')} /></div>
               <div className="field"><label>State</label><input className="input" value={profile.state || ''} onChange={set('state')} /></div>
-              <div className="field"><label>Highest Education</label><input className="input" value={profile.education || ''} onChange={set('education')} /></div>
-              <div className="field"><label>Profession</label><input className="input" value={profile.profession || ''} onChange={set('profession')} /></div>
-              <div className="field"><label>Company</label><input className="input" value={profile.company || ''} onChange={set('company')} /></div>
-              <div className="field"><label>Annual Income (₹ LPA)</label><input className="input" type="number" step="0.5" value={profile.annual_income_lpa ?? ''} onChange={set('annual_income_lpa')} /></div>
-              <div className="field span-2"><label>About Me</label><textarea className="textarea" value={profile.about_me || ''} onChange={set('about_me')} placeholder="Share your values, interests, and what matters most to you…" /></div>
+              <div className="field">
+                <label>Highest Education</label>
+                <input className="input" value={profile.education || ''} onChange={set('education')} />
+              </div>
+              <div className="field">
+                <label>Profession</label>
+                <input className="input" value={profile.profession || ''} onChange={set('profession')} />
+              </div>
+              <div className="field">
+                <label>Company</label>
+                <input className="input" value={profile.company || ''} onChange={set('company')} />
+              </div>
+              <div className="field">
+                <label>Annual Income (₹ LPA)</label>
+                <input className="input" type="number" step="0.5" value={profile.annual_income_lpa ?? ''} onChange={set('annual_income_lpa')} />
+              </div>
+              <div className="field span-2">
+                <label>About Me</label>
+                <textarea
+                  className="textarea"
+                  value={profile.about_me || ''}
+                  onChange={set('about_me')}
+                  placeholder="Share your values, interests, and what matters most to you…"
+                />
+              </div>
             </div>
           )}
 
@@ -381,10 +433,22 @@ export default function MyProfilePage() {
                   <option value="liberal">Liberal</option>
                 </select>
               </div>
-              <div className="field"><label>Father's Occupation</label><input className="input" value={profile.father_occupation || ''} onChange={set('father_occupation')} /></div>
-              <div className="field"><label>Mother's Occupation</label><input className="input" value={profile.mother_occupation || ''} onChange={set('mother_occupation')} /></div>
-              <div className="field"><label>Siblings Count</label><input className="input" type="number" min={0} max={15} value={profile.siblings_count ?? ''} onChange={set('siblings_count')} /></div>
-              <div className="field"><label>Family Location</label><input className="input" value={profile.family_location || ''} onChange={set('family_location')} /></div>
+              <div className="field">
+                <label>Father's Occupation</label>
+                <input className="input" value={profile.father_occupation || ''} onChange={set('father_occupation')} />
+              </div>
+              <div className="field">
+                <label>Mother's Occupation</label>
+                <input className="input" value={profile.mother_occupation || ''} onChange={set('mother_occupation')} />
+              </div>
+              <div className="field">
+                <label>Siblings Count</label>
+                <input className="input" type="number" min={0} max={15} value={profile.siblings_count ?? ''} onChange={set('siblings_count')} />
+              </div>
+              <div className="field">
+                <label>Family Location</label>
+                <input className="input" value={profile.family_location || ''} onChange={set('family_location')} />
+              </div>
               <div className="field">
                 <label>Diet</label>
                 <select className="select" value={profile.diet || ''} onChange={set('diet')}>
@@ -412,17 +476,40 @@ export default function MyProfilePage() {
                   <option value="yes">Yes</option>
                 </select>
               </div>
-              <div className="field span-2"><label>Hobbies & Interests (comma-separated)</label><input className="input" value={profile.hobbies || ''} onChange={set('hobbies')} placeholder="Reading, travel, classical music, cooking" /></div>
+              <div className="field span-2">
+                <label>Hobbies & Interests (comma-separated)</label>
+                <input
+                  className="input"
+                  value={profile.hobbies || ''}
+                  onChange={set('hobbies')}
+                  placeholder="Reading, travel, classical music, cooking"
+                />
+              </div>
             </div>
           )}
 
           {tab === 'astro' && (
             <div className="form-grid">
-              <div className="field"><label>Birth Time</label><input className="input" value={profile.birth_time || ''} onChange={set('birth_time')} placeholder="e.g. 08:30 AM" /></div>
-              <div className="field"><label>Birth Place</label><input className="input" value={profile.birth_place || ''} onChange={set('birth_place')} /></div>
-              <div className="field"><label>Rashi (Moon Sign)</label><input className="input" value={profile.rashi || ''} onChange={set('rashi')} /></div>
-              <div className="field"><label>Nakshatra</label><input className="input" value={profile.nakshatra || ''} onChange={set('nakshatra')} /></div>
-              <div className="field"><label>Gotra</label><input className="input" value={profile.gotra || ''} onChange={set('gotra')} /></div>
+              <div className="field">
+                <label>Birth Time</label>
+                <input className="input" value={profile.birth_time || ''} onChange={set('birth_time')} placeholder="e.g. 08:30 AM" />
+              </div>
+              <div className="field">
+                <label>Birth Place</label>
+                <input className="input" value={profile.birth_place || ''} onChange={set('birth_place')} />
+              </div>
+              <div className="field">
+                <label>Rashi (Moon Sign)</label>
+                <input className="input" value={profile.rashi || ''} onChange={set('rashi')} />
+              </div>
+              <div className="field">
+                <label>Nakshatra</label>
+                <input className="input" value={profile.nakshatra || ''} onChange={set('nakshatra')} />
+              </div>
+              <div className="field">
+                <label>Gotra</label>
+                <input className="input" value={profile.gotra || ''} onChange={set('gotra')} />
+              </div>
               <div className="field">
                 <label>Manglik</label>
                 <select className="select" value={profile.manglik || 'dont_know'} onChange={set('manglik')}>

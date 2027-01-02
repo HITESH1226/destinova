@@ -1,3 +1,7 @@
+/**
+ * Membership plans & direct UPI checkout page.
+ * Payments go directly to PAYEE_UPI via a free upi://pay link; Admin verifies the UTR to activate.
+ */
 import {
   CheckCircle2,
   Copy,
@@ -244,28 +248,39 @@ export default function MembershipPage() {
                 <tr><th>Order / Invoice</th><th>Plan</th><th>Method / UTR</th><th>Total</th><th>Status</th><th>Date</th><th>Receipt</th></tr>
               </thead>
               <tbody>
-                {payments.map((pay) => (
-                  <tr key={pay.id}>
-                    <td>
-                      <strong>{pay.invoice_number || pay.order_id}</strong>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{pay.order_id}</div>
-                    </td>
-                    <td>{pay.plan_name}</td>
-                    <td>{pay.payment_account_masked || '—'}</td>
-                    <td><strong>₹{Number(pay.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
-                    <td>
-                      <span className={`badge badge-${pay.status === 'success' ? 'success' : pay.status === 'refunded' || pay.status === 'awaiting_verification' ? 'warning' : pay.status === 'failed' ? 'danger' : 'neutral'}`}>
-                        {pay.status === 'success' ? 'Paid' : pay.status === 'awaiting_verification' ? 'Awaiting Verification' : pay.status}
-                      </span>
-                    </td>
-                    <td>{new Date(pay.paid_at || pay.created_at).toLocaleDateString()}</td>
-                    <td>
-                      <button className="btn btn-secondary btn-sm" onClick={() => setReceipt(pay)}>
-                        View Receipt
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {payments.map((pay) => {
+                  let statusBadge = 'neutral';
+                  if (pay.status === 'success') statusBadge = 'success';
+                  else if (pay.status === 'refunded' || pay.status === 'awaiting_verification') statusBadge = 'warning';
+                  else if (pay.status === 'failed') statusBadge = 'danger';
+
+                  let statusText = pay.status;
+                  if (pay.status === 'success') statusText = 'Paid';
+                  else if (pay.status === 'awaiting_verification') statusText = 'Awaiting Verification';
+
+                  return (
+                    <tr key={pay.id}>
+                      <td>
+                        <strong>{pay.invoice_number || pay.order_id}</strong>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{pay.order_id}</div>
+                      </td>
+                      <td>{pay.plan_name}</td>
+                      <td>{pay.payment_account_masked || '—'}</td>
+                      <td><strong>₹{Number(pay.total_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong></td>
+                      <td>
+                        <span className={`badge badge-${statusBadge}`}>
+                          {statusText}
+                        </span>
+                      </td>
+                      <td>{new Date(pay.paid_at || pay.created_at).toLocaleDateString()}</td>
+                      <td>
+                        <button className="btn btn-secondary btn-sm" onClick={() => setReceipt(pay)}>
+                          View Receipt
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -395,7 +410,7 @@ export default function MembershipPage() {
             {method !== 'card_info' && (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-muted)' }}>
-                  <Lock size={13} /> Every rupee goes strictly to <strong>{PAYEE_UPI}</strong>. Admin verifies UTR in SQLite to activate.
+                  <Lock size={13} /> Every rupee goes strictly to <strong>{PAYEE_UPI}</strong>. Admin verifies your UTR to activate your plan.
                 </div>
                 <button
                   type="button"

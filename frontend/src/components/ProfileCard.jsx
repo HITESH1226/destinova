@@ -1,3 +1,6 @@
+/**
+ * Reusable card showing one member's summary, match %, and quick action buttons.
+ */
 import { Bookmark, Briefcase, GraduationCap, Heart, MapPin, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Avatar from './Avatar';

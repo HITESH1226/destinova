@@ -1,3 +1,6 @@
+/**
+ * Main React application file — maps every URL path to its page component.
+ */
 import { Component } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import Footer from './components/Footer';
@@ -24,6 +27,7 @@ import PreferencesPage from './pages/user/PreferencesPage';
 import ProfileDetailPage from './pages/user/ProfileDetailPage';
 import UserDashboard from './pages/user/UserDashboard';
 
+/** Catches unexpected runtime crashes and shows a friendly retry screen. */
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -54,6 +58,7 @@ class ErrorBoundary extends Component {
   }
 }
 
+/** Shown when the user visits a URL that does not match any route. */
 function NotFoundPage() {
   return (
     <div className="container page-shell" style={{ textAlign: 'center', paddingTop: 84 }}>
@@ -78,11 +83,12 @@ export default function App() {
             <Navbar />
             <div style={{ flex: 1 }}>
               <Routes>
+                {/* Public Pages (anyone can visit) */}
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
 
-                {/* User Module Routes */}
+                {/* Member Pages (requires login) */}
                 <Route path="/dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
                 <Route path="/discover" element={<ProtectedRoute><DiscoverPage /></ProtectedRoute>} />
                 <Route path="/profiles/:id" element={<ProtectedRoute><ProfileDetailPage /></ProtectedRoute>} />

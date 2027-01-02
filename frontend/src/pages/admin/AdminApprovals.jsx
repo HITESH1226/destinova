@@ -1,3 +1,6 @@
+/**
+ * Admin moderation queue for approving or rejecting new member profiles and uploaded photos.
+ */
 import { Check, CheckCircle2, Image, ShieldCheck, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';

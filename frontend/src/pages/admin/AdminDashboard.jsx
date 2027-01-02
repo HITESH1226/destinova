@@ -1,3 +1,6 @@
+/**
+ * Admin Overview page — KPI summary cards, religion/city bar charts, and recent signups.
+ */
 import { AlertTriangle, CreditCard, HeartHandshake, ShieldCheck, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

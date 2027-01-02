@@ -1,3 +1,4 @@
+"""API views for Dashboard, Discover, Interests, Chat (with 3-free quota), Blocks, and Notifications."""
 from datetime import date, timedelta
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -33,16 +34,22 @@ from .serializers import (
 )
 
 User = get_user_model()
-FREE_MESSAGE_LIMIT = 3
+FREE_MESSAGE_LIMIT = 3  # Free messages allowed per accepted chat before requiring a paid plan
 
+
+# ---------------------------------------------------------------------------
+# Small helper functions reused across multiple views below
+# ---------------------------------------------------------------------------
 
 def _has_active_subscription(user):
+    """Return True if the user currently has a non-expired paid membership."""
     return Subscription.objects.filter(
         user=user, status='active', ends_at__gt=timezone.now()
     ).exists()
 
 
 def _chat_quota(user, conversation):
+    """Check how many free messages remain for this user in this conversation."""
     is_premium = _has_active_subscription(user) or user.is_admin_role
     sent_count = conversation.messages.filter(sender=user).count()
     remaining_free = None if is_premium else max(0, FREE_MESSAGE_LIMIT - sent_count)
@@ -56,12 +63,14 @@ def _chat_quota(user, conversation):
 
 
 def _blocked_user_ids(user):
-    a = set(Block.objects.filter(blocker=user).values_list('blocked_id', flat=True))
-    b = set(Block.objects.filter(blocked=user).values_list('blocker_id', flat=True))
-    return a | b
+    """Return IDs of users blocked BY me or users who blocked ME."""
+    i_blocked = set(Block.objects.filter(blocker=user).values_list('blocked_id', flat=True))
+    blocked_me = set(Block.objects.filter(blocked=user).values_list('blocker_id', flat=True))
+    return i_blocked | blocked_me
 
 
 def _is_accepted_pair(user_a, user_b):
+    """Return True if either user sent an interest that the other accepted."""
     return Interest.objects.filter(
         Q(sender=user_a, receiver=user_b, status='accepted')
         | Q(sender=user_b, receiver=user_a, status='accepted')
@@ -69,6 +78,7 @@ def _is_accepted_pair(user_a, user_b):
 
 
 def _base_candidate_queryset(user):
+    """Return approved, visible, active member profiles excluding self and blocked users."""
     excluded = _blocked_user_ids(user) | {user.id}
     return (
         Profile.objects.select_related('user')
@@ -84,7 +94,12 @@ def _base_candidate_queryset(user):
     )
 
 
+# ---------------------------------------------------------------------------
+# Member Dashboard & Match Discovery
+# ---------------------------------------------------------------------------
+
 class UserDashboardView(APIView):
+    """GET /api/match/dashboard/ - Load stats, top matches, recent viewers, and alerts."""
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -172,6 +187,7 @@ class UserDashboardView(APIView):
 
 
 class DiscoverProfilesView(APIView):
+    """GET /api/match/discover/ - Filter, score, and sort candidate profiles."""
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -267,7 +283,12 @@ class DiscoverProfilesView(APIView):
         })
 
 
+# ---------------------------------------------------------------------------
+# Interests (Send, Accept, Decline, Withdraw)
+# ---------------------------------------------------------------------------
+
 class InterestListCreateView(APIView):
+    """GET/POST /api/match/interests/ - View interest boxes or send a new interest."""
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -344,6 +365,7 @@ class InterestListCreateView(APIView):
 
 
 class InterestRespondView(APIView):
+    """POST /api/match/interests/<id>/respond/ - Accept, decline, or withdraw an interest."""
     permission_classes = [IsActiveMember]
 
     def post(self, request, interest_id):
@@ -391,7 +413,12 @@ class InterestRespondView(APIView):
         return Response(InterestSerializer(interest, context=ctx).data)
 
 
+# ---------------------------------------------------------------------------
+# Safety & Bookmark Actions (Shortlist, Ignore, Block, Report, Contact Unlock)
+# ---------------------------------------------------------------------------
+
 class ToggleShortlistView(APIView):
+    """POST /api/match/shortlist/<user_id>/ - Add or remove a profile from shortlist."""
     permission_classes = [IsActiveMember]
 
     def post(self, request, user_id):
@@ -407,6 +434,7 @@ class ToggleShortlistView(APIView):
 
 
 class ToggleIgnoreView(APIView):
+    """POST /api/match/ignore/<user_id>/ - Hide or unhide a profile from Discover."""
     permission_classes = [IsActiveMember]
 
     def post(self, request, user_id):
@@ -423,6 +451,7 @@ class ToggleIgnoreView(APIView):
 
 
 class ToggleBlockView(APIView):
+    """POST /api/match/block/<user_id>/ - Block or unblock another member."""
     permission_classes = [IsActiveMember]
 
     def post(self, request, user_id):
@@ -439,6 +468,7 @@ class ToggleBlockView(APIView):
 
 
 class BlockedListView(APIView):
+    """GET /api/match/blocks/ - List all members currently blocked by me."""
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -455,6 +485,7 @@ class BlockedListView(APIView):
 
 
 class ReportUserView(APIView):
+    """POST /api/match/report/ - File a safety report for Admin moderation."""
     permission_classes = [IsActiveMember]
 
     def post(self, request):
@@ -471,6 +502,7 @@ class ReportUserView(APIView):
 
 
 class UnlockContactView(APIView):
+    """POST /api/match/unlock-contact/<user_id>/ - Reveal phone/email (free for accepted or uses 1 credit)."""
     permission_classes = [IsActiveMember]
 
     def post(self, request, user_id):
@@ -508,7 +540,12 @@ class UnlockContactView(APIView):
         )
 
 
+# ---------------------------------------------------------------------------
+# Private Chat (with 3-free-messages paywall per accepted conversation)
+# ---------------------------------------------------------------------------
+
 class ConversationListView(APIView):
+    """GET /api/match/conversations/ - List all chat rooms with unread count & quota."""
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -551,6 +588,7 @@ class ConversationListView(APIView):
 
 
 class ConversationMessagesView(APIView):
+    """GET/POST /api/match/conversations/<user_id>/messages/ - Read or send chat messages."""
     permission_classes = [IsActiveMember]
 
     def get(self, request, user_id):
@@ -608,7 +646,12 @@ class ConversationMessagesView(APIView):
         return Response(data, status=status.HTTP_201_CREATED)
 
 
+# ---------------------------------------------------------------------------
+# Notifications & Profile View History
+# ---------------------------------------------------------------------------
+
 class NotificationListView(APIView):
+    """GET /api/match/notifications/ - Fetch latest 50 notifications for current user."""
     permission_classes = [IsActiveMember]
 
     def get(self, request):
@@ -617,6 +660,7 @@ class NotificationListView(APIView):
 
 
 class MarkNotificationsReadView(APIView):
+    """POST /api/match/notifications/mark-read/ - Mark one or all notifications as read."""
     permission_classes = [IsActiveMember]
 
     def post(self, request):
@@ -629,6 +673,7 @@ class MarkNotificationsReadView(APIView):
 
 
 class ProfileViewersView(APIView):
+    """GET /api/match/views/ - List members who recently visited my profile."""
     permission_classes = [IsActiveMember]
 
     def get(self, request):

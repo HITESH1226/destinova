@@ -1,3 +1,7 @@
+/**
+ * Top navigation bar — shows different links for Visitors, Members, and Admins,
+ * plus a mobile hamburger menu drawer on small screens.
+ */
 import { Bell, Heart, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';

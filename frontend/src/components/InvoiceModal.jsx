@@ -1,24 +1,21 @@
+/**
+ * Printable tax invoice / payment receipt modal for any checkout order.
+ */
 import { Heart, Printer } from 'lucide-react';
 import Modal from './Modal';
 
 export default function InvoiceModal({ payment, onClose }) {
   if (!payment) return null;
 
-  const badgeType =
-    payment.status === 'success'
-      ? 'success'
-      : payment.status === 'refunded' || payment.status === 'awaiting_verification'
-      ? 'warning'
-      : payment.status === 'failed'
-      ? 'danger'
-      : 'neutral';
+  // Pick a simple color badge and label for the payment status
+  let badgeType = 'neutral';
+  if (payment.status === 'success') badgeType = 'success';
+  else if (payment.status === 'refunded' || payment.status === 'awaiting_verification') badgeType = 'warning';
+  else if (payment.status === 'failed') badgeType = 'danger';
 
-  const statusLabel =
-    payment.status === 'success'
-      ? 'Paid'
-      : payment.status === 'awaiting_verification'
-      ? 'Awaiting Verification'
-      : payment.status;
+  let statusLabel = payment.status;
+  if (payment.status === 'success') statusLabel = 'Paid';
+  else if (payment.status === 'awaiting_verification') statusLabel = 'Awaiting Verification';
 
   return (
     <Modal open={Boolean(payment)} title="Payment Receipt" onClose={onClose}>
@@ -28,7 +25,7 @@ export default function InvoiceModal({ payment, onClose }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--primary)', fontWeight: 700, fontFamily: 'var(--font-serif)', fontSize: '1.5rem' }}>
               <Heart size={16} fill="currentColor" /> Destinova
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Sandbox Tax Invoice (SQLite Record)</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Tax Invoice / Payment Receipt</div>
           </div>
           <span className={`badge badge-${badgeType}`} style={{ textTransform: 'uppercase' }}>
             {statusLabel}
@@ -38,9 +35,13 @@ export default function InvoiceModal({ payment, onClose }) {
         <div style={{ display: 'grid', gap: 5, fontSize: 13, marginBottom: 16 }}>
           <div><strong>Invoice No:</strong> {payment.invoice_number || 'Pending'}</div>
           <div><strong>Order ID:</strong> {payment.order_id}</div>
-          {payment.transaction_id && <div><strong>Transaction ID:</strong> {payment.transaction_id}</div>}
+          {payment.transaction_id && (
+            <div><strong>Transaction ID:</strong> {payment.transaction_id}</div>
+          )}
           <div><strong>Member:</strong> {payment.user_name} ({payment.user_email})</div>
-          {payment.payment_account_masked && <div><strong>Paid via:</strong> {payment.payment_account_masked}</div>}
+          {payment.payment_account_masked && (
+            <div><strong>Paid via:</strong> {payment.payment_account_masked}</div>
+          )}
           <div><strong>Date:</strong> {new Date(payment.paid_at || payment.created_at).toLocaleString()}</div>
         </div>
 

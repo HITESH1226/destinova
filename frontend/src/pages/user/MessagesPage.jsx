@@ -1,3 +1,7 @@
+/**
+ * Private 1-to-1 chat for accepted matches.
+ * Free users get 3 messages per conversation; the 4th shows an upgrade paywall.
+ */
 import { Crown, Lock, MessageCircle, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';

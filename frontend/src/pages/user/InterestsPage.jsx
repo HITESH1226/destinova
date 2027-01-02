@@ -1,3 +1,6 @@
+/**
+ * Interests inbox/outbox — Received, Sent, Accepted Matches, and Declined requests.
+ */
 import { Check, Heart, MessageCircle, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

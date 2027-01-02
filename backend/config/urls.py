@@ -1,3 +1,4 @@
+"""Main URL router — connects all backend API apps, media files, and the React frontend."""
 import mimetypes
 from pathlib import Path
 from django.conf import settings
@@ -8,7 +9,7 @@ from django.views.static import serve
 
 
 def serve_spa(request, resource_path=''):
-    """Serve built React assets securely from frontend/dist/, falling back to index.html for SPA routes."""
+    """Serve built React files from frontend/dist/, falling back to index.html for page routes."""
     dist_dir = Path(settings.FRONTEND_DIST_DIR).resolve()
     if not dist_dir.exists():
         return HttpResponse(
@@ -20,6 +21,7 @@ def serve_spa(request, resource_path=''):
     cleaned = (resource_path or '').lstrip('/')
     if cleaned:
         target = (dist_dir / cleaned).resolve()
+        # Safety check: block path-traversal attempts outside frontend/dist/
         if dist_dir in target.parents and target.is_file():
             content_type, _ = mimetypes.guess_type(str(target))
             return FileResponse(open(target, 'rb'), content_type=content_type or 'application/octet-stream')
@@ -31,12 +33,13 @@ def serve_spa(request, resource_path=''):
 
 
 urlpatterns = [
-    path('django-admin/', admin.site.urls),
-    path('api/auth/', include('accounts.urls')),
-    path('api/profiles/', include('profiles.urls')),
-    path('api/match/', include('matchmaking.urls')),
-    path('api/public/', include('core.urls')),
-    path('api/admin/', include('adminpanel.urls')),
-    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    path('django-admin/', admin.site.urls),          # Built-in Django admin database browser
+    path('api/auth/', include('accounts.urls')),     # Login, register, logout, password
+    path('api/profiles/', include('profiles.urls')), # Profile details, photos, preferences
+    path('api/match/', include('matchmaking.urls')), # Dashboard, discover, interests, chat
+    path('api/public/', include('core.urls')),       # Landing, plans, stories, payments
+    path('api/admin/', include('adminpanel.urls')),  # Custom Admin Panel APIs
+    re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),  # Uploaded images
+    # Everything else goes to React Router (SPA)
     re_path(r'^(?!api/|django-admin/|media/|static/)(?P<resource_path>.*)$', serve_spa),
 ]
